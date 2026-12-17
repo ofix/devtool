@@ -50,7 +50,7 @@
 </template>
 
 <script setup>
-  import { ref } from "vue"
+  import { ref, onMounted, onUnmounted } from "vue"
   import { DocumentAdd, FolderAdd, Fold, Plus } from "@element-plus/icons-vue"
   import FileTree from "@/views/DebugTool/FileTree.vue"
   import ServerList from "@/views/DebugTool/ServerList.vue"
