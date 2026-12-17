@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-  import { ref, computed, provide, onMounted, onUnmounted } from "vue"
+  import { ref, computed, provide, onMounted, onUnmounted, watch } from "vue"
 
   const HEADER_HEIGHT = 28
   const HANDLE_HEIGHT = 3
@@ -48,12 +48,10 @@
   const rootRef = ref(null)
   const rootH = ref(0)
   const contentH = ref({})
+  const selectedPanelName = ref(null)
 
   let rafId = null
   let resizeObserver = null
-
-  // 全局选中：单击标题选中，唯一
-  const selectedPanelName = ref(null)
 
   const dragSortState = ref({
     dragging: false,
@@ -118,7 +116,6 @@
   })
 
   function onHeaderClick(name) {
-    // 单击时：先标记选中，再通知折叠切换
     selectedPanelName.value = name
     emit("panel-select", name)
     emit("panel-toggle", name)
@@ -225,6 +222,36 @@
     }
   }
 
+  // ========== 序列化 & 还原新增 ==========
+  function getState() {
+    return {
+      panels: props.panels.map(p => ({
+        name: p.name,
+        title: p.title,
+        expanded: p.expanded,
+        draggable: p.draggable,
+        minContent: p.minContent,
+      })),
+      contentH: { ...contentH.value },
+      selectedPanelName: selectedPanelName.value,
+    }
+  }
+
+  function restoreState(saved) {
+    if (!saved || !Array.isArray(saved.panels)) return
+    // 1. 高度缓存直接覆盖
+    contentH.value = saved.contentH || {}
+    // 2. 选中名称
+    selectedPanelName.value = saved.selectedPanelName ?? null
+    // 3. 面板顺序 + 展开状态合并：以保存的顺序为准，保留原有业务字段兜底
+    const savedPanelMap = new Map(saved.panels.map(p => [p.name, p]))
+    const newPanels = saved.panels.map(savedItem => {
+      const original = props.panels.find(it => it.name === savedItem.name) || {}
+      return { ...original, ...savedItem }
+    })
+    emit("update:panels", newPanels)
+  }
+
   const collapseCtx = {
     panels: computed(() => props.panels),
     expandIconPosition: computed(() => props.expandIconPosition),
@@ -232,8 +259,16 @@
     startDragSort,
     selectedPanelName,
     dragSortState,
+    getState,
+    restoreState,
   }
   provide("collapseCtx", collapseCtx)
+
+  // 给父组件暴露方法，用 defineExpose
+  defineExpose({
+    getState,
+    restoreState,
+  })
 
   onMounted(() => {
     if (rootRef.value) {

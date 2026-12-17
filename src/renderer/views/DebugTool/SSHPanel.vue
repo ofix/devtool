@@ -1,15 +1,7 @@
 <template>
   <div class="debug-left-panel">
-    <!-- <el-collapse
-      expand-icon-position="left"
-      class="dt-collapse"
-      v-model="activeNames"
-    >
-      <ServerList />
-      <FileTree />
-      <el-collapse-item title="OUTLINE" name="3"> </el-collapse-item>
-    </el-collapse> -->
     <dt-collapse
+      ref="collapseRef"
       v-model:panels="panels"
       v-model="activeNames"
       expand-icon-position="left"
@@ -64,6 +56,8 @@
   import ServerList from "@/views/DebugTool/ServerList.vue"
   import DtCollapse from "@/components/DtCollapse.vue"
   import DtCollapseItem from "@/components/DtCollapseItem.vue"
+  const collapseRef = ref(null)
+  const STORAGE_KEY = "ssh-panel"
   const panels = ref([
     {
       name: "1",
@@ -104,6 +98,31 @@
     p.expanded = !p.expanded
   }
   const activeNames = ref(["1", "2"])
+  function saveState() {
+    const state = collapseRef.value?.getState()
+    if (!state) return
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  }
+
+  function restoreState() {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return
+    try {
+      const parsed = JSON.parse(raw)
+      collapseRef.value?.restoreState(parsed)
+    } catch (err) {
+      console.warn("恢复折叠面板状态失败", err)
+    }
+  }
+
+  onMounted(() => {
+    restoreState()
+    window.addEventListener("beforeunload", saveState)
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener("beforeunload", saveState)
+  })
 </script>
 <style scoped>
   .debug-left-panel {
